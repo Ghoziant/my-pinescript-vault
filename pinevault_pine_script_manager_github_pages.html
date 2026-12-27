@@ -1,0 +1,2060 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PineVault — Pine Script Manager</title>
+  <style>
+    /* ==========================================================================
+       DESIGN TOKENS & TRADINGVIEW DARK THEME
+       ========================================================================== */
+    :root {
+      --bg-main: #131722;
+      --bg-panel: #1e222d;
+      --bg-panel-hover: #252a37;
+      --bg-code: #0d1017;
+      --border-color: #2a2e39;
+      --border-light: #363c4e;
+      --text-primary: #d1d4dc;
+      --text-bright: #ffffff;
+      --text-muted: #787b86;
+      --accent-blue: #2962ff;
+      --accent-blue-hover: #1e53e5;
+      --bull-green: #00e676;
+      --bear-red: #ff5252;
+      --gold: #ffd740;
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 14px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      --font-mono: "JetBrains Mono", "Fira Code", "Cascadia Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.45);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+      width: 100%;
+      background-color: var(--bg-main);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.5;
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #2e3340;
+      border-radius: 99px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #43495b;
+    }
+
+    button, input, select, textarea {
+      font-family: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      background: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+
+    svg {
+      flex-shrink: 0;
+    }
+
+    /* ==========================================================================
+       APP LAYOUT
+       ========================================================================== */
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      width: 100vw;
+      overflow: hidden;
+    }
+
+    /* Top Header */
+    .topbar {
+      height: 56px;
+      background-color: var(--bg-panel);
+      border-bottom: 1px solid var(--border-color);
+      padding: 0 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-shrink: 0;
+      z-index: 20;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: var(--radius-sm);
+      background: linear-gradient(135deg, var(--accent-blue), #1a3ea8);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      box-shadow: 0 4px 12px rgba(41, 98, 255, 0.3);
+    }
+
+    .brand-text h1 {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text-bright);
+      letter-spacing: -0.01em;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      line-height: 1.2;
+    }
+
+    .brand-badge {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: rgba(41, 98, 255, 0.18);
+      color: #60a5fa;
+      border: 1px solid rgba(41, 98, 255, 0.35);
+      text-transform: uppercase;
+    }
+
+    .brand-text p {
+      font-size: 11px;
+      color: var(--text-muted);
+      line-height: 1.2;
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Buttons */
+    .btn {
+      padding: 8px 13px;
+      border-radius: var(--radius-sm);
+      font-size: 12.5px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .btn-primary {
+      background-color: var(--accent-blue);
+      color: #ffffff;
+      box-shadow: 0 3px 10px rgba(41, 98, 255, 0.25);
+    }
+    .btn-primary:hover {
+      background-color: var(--accent-blue-hover);
+    }
+
+    .btn-secondary {
+      background-color: var(--bg-main);
+      color: var(--text-primary);
+      border: 1px solid var(--border-color);
+    }
+    .btn-secondary:hover {
+      background-color: var(--bg-panel-hover);
+      border-color: var(--border-light);
+      color: var(--text-bright);
+    }
+
+    .btn-danger {
+      background-color: rgba(255, 82, 82, 0.12);
+      color: var(--bear-red);
+      border: 1px solid rgba(255, 82, 82, 0.3);
+    }
+    .btn-danger:hover {
+      background-color: var(--bear-red);
+      color: #ffffff;
+    }
+
+    .btn-icon {
+      padding: 7px;
+      border-radius: var(--radius-sm);
+      background-color: var(--bg-main);
+      border: 1px solid var(--border-color);
+      color: var(--text-muted);
+    }
+    .btn-icon:hover {
+      background-color: var(--bg-panel-hover);
+      color: var(--text-bright);
+    }
+
+    /* Workspace Split */
+    .workspace {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* ==========================================================================
+       SIDEBAR (SCRIPT LIBRARY)
+       ========================================================================== */
+    .sidebar {
+      width: 360px;
+      background-color: var(--bg-panel);
+      border-right: 1px solid var(--border-color);
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+      overflow: hidden;
+    }
+
+    .sidebar-controls {
+      padding: 14px;
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .btn-new-script {
+      width: 100%;
+      padding: 10px 14px;
+      font-size: 13px;
+    }
+
+    .search-box {
+      position: relative;
+      width: 100%;
+    }
+
+    .search-box svg {
+      position: absolute;
+      left: 11px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+
+    .search-box input {
+      width: 100%;
+      background-color: var(--bg-main);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-sm);
+      padding: 8px 30px 8px 34px;
+      font-size: 13px;
+      color: var(--text-bright);
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+    .search-box input:focus {
+      border-color: var(--accent-blue);
+    }
+    .search-box input::placeholder {
+      color: var(--text-muted);
+    }
+
+    .search-clear {
+      position: absolute;
+      right: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-muted);
+      padding: 3px;
+      border-radius: 4px;
+      display: none;
+    }
+    .search-clear:hover {
+      color: var(--text-bright);
+    }
+    .search-clear.visible {
+      display: inline-flex;
+    }
+
+    /* Category Pills */
+    .category-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .pill {
+      padding: 4px 10px;
+      border-radius: 99px;
+      font-size: 11.5px;
+      font-weight: 500;
+      background-color: var(--bg-main);
+      color: var(--text-muted);
+      border: 1px solid var(--border-color);
+    }
+    .pill:hover {
+      color: var(--text-bright);
+      border-color: var(--border-light);
+    }
+    .pill.active {
+      background-color: rgba(41, 98, 255, 0.18);
+      color: #ffffff;
+      border-color: var(--accent-blue);
+    }
+    .pill .pill-count {
+      font-size: 10px;
+      opacity: 0.75;
+      margin-left: 2px;
+    }
+
+    /* Script List */
+    .script-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .script-card {
+      background-color: var(--bg-main);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      padding: 12px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      position: relative;
+    }
+    .script-card:hover {
+      background-color: #181c28;
+      border-color: var(--border-light);
+    }
+    .script-card.active {
+      background-color: #192033;
+      border-color: var(--accent-blue);
+      box-shadow: 0 0 0 1px rgba(41, 98, 255, 0.25);
+    }
+
+    .card-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .card-title {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--text-bright);
+      line-height: 1.35;
+      word-break: break-word;
+    }
+
+    .star-btn {
+      padding: 4px;
+      border-radius: 5px;
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+    .star-btn:hover {
+      background-color: var(--bg-panel-hover);
+      color: var(--gold);
+    }
+    .star-btn.favorited {
+      color: var(--gold);
+    }
+
+    .card-badges {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px;
+      margin-bottom: 8px;
+    }
+
+    .badge {
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 4px;
+      line-height: 1.3;
+    }
+
+    .badge-pine {
+      font-family: var(--font-mono);
+      background: rgba(41, 98, 255, 0.16);
+      color: #60a5fa;
+      border: 1px solid rgba(41, 98, 255, 0.3);
+    }
+
+    .badge-version {
+      font-family: var(--font-mono);
+      background: rgba(0, 230, 118, 0.12);
+      color: var(--bull-green);
+      border: 1px solid rgba(0, 230, 118, 0.28);
+    }
+
+    .badge-category {
+      background: var(--bg-panel);
+      color: var(--text-primary);
+      border: 1px solid var(--border-color);
+    }
+
+    .card-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-muted);
+      gap: 8px;
+    }
+
+    .card-pair {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* ==========================================================================
+       MAIN DETAIL PANEL
+       ========================================================================== */
+    .main-panel {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      background-color: var(--bg-main);
+    }
+
+    .detail-header {
+      padding: 18px 24px;
+      background-color: var(--bg-panel);
+      border-bottom: 1px solid var(--border-color);
+      flex-shrink: 0;
+    }
+
+    .detail-header-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .detail-title-group {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .detail-title-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .detail-title {
+      font-size: 19px;
+      font-weight: 700;
+      color: var(--text-bright);
+      letter-spacing: -0.01em;
+    }
+
+    .detail-meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .meta-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .meta-item strong {
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    .detail-tags {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      margin-top: 10px;
+    }
+
+    .tag-chip {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 99px;
+      background-color: var(--bg-main);
+      border: 1px solid var(--border-color);
+      color: var(--text-muted);
+    }
+
+    .detail-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Detail Body */
+    .detail-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* Collapsible Notes Card */
+    .notes-card {
+      background-color: var(--bg-panel);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+    }
+
+    .notes-header {
+      width: 100%;
+      padding: 11px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background-color: rgba(255, 215, 64, 0.05);
+      border-bottom: 1px solid transparent;
+      color: var(--gold);
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .notes-card.open .notes-header {
+      border-bottom-color: var(--border-color);
+    }
+    .notes-header .chevron {
+      transition: transform 0.2s ease;
+    }
+    .notes-card.open .notes-header .chevron {
+      transform: rotate(180deg);
+    }
+
+    .notes-content {
+      display: none;
+      padding: 14px 16px;
+      font-size: 13px;
+      color: var(--text-primary);
+      white-space: pre-wrap;
+      line-height: 1.65;
+    }
+    .notes-card.open .notes-content {
+      display: block;
+    }
+
+    /* Code Viewer */
+    .code-container {
+      background-color: var(--bg-code);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-height: 300px;
+    }
+
+    .code-toolbar {
+      padding: 9px 14px;
+      background-color: var(--bg-panel);
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .code-info {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-mono);
+    }
+
+    .code-scroll {
+      overflow: auto;
+      flex: 1;
+      padding: 14px 0;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      line-height: 1.6;
+    }
+
+    .code-table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    .code-table tr:hover {
+      background-color: rgba(255, 255, 255, 0.03);
+    }
+
+    .line-num {
+      user-select: none;
+      text-align: right;
+      padding: 0 14px 0 16px;
+      color: #4b5263;
+      width: 1%;
+      white-space: nowrap;
+      vertical-align: top;
+      border-right: 1px solid #1c202c;
+    }
+
+    .line-code {
+      padding: 0 18px 0 14px;
+      white-space: pre;
+      color: #e2e8f0;
+    }
+
+    /* Pine Script Syntax Highlighting */
+    .tok-comment { color: #6a7387; font-style: italic; }
+    .tok-version { color: #ffd740; font-weight: 600; }
+    .tok-string  { color: #00e676; }
+    .tok-keyword { color: #c792ea; font-weight: 600; }
+    .tok-type    { color: #ffcb6b; }
+    .tok-ns      { color: #82aaff; }
+    .tok-number  { color: #f78c6c; }
+    .tok-bool    { color: #ff5370; }
+
+    /* ==========================================================================
+       EMPTY STATE
+       ========================================================================== */
+    .empty-state {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 32px 24px;
+    }
+
+    .empty-icon {
+      width: 64px;
+      height: 64px;
+      border-radius: 16px;
+      background-color: var(--bg-panel);
+      border: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--accent-blue);
+      margin-bottom: 18px;
+      box-shadow: var(--shadow-lg);
+    }
+
+    .empty-state h2 {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--text-bright);
+      margin-bottom: 8px;
+    }
+
+    .empty-state p {
+      font-size: 13.5px;
+      color: var(--text-muted);
+      max-width: 440px;
+      margin-bottom: 24px;
+      line-height: 1.6;
+    }
+
+    .empty-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .btn-gold {
+      background: rgba(255, 215, 64, 0.14);
+      color: var(--gold);
+      border: 1px solid rgba(255, 215, 64, 0.35);
+    }
+    .btn-gold:hover {
+      background: rgba(255, 215, 64, 0.24);
+    }
+
+    /* ==========================================================================
+       MODALS (ADD/EDIT, DELETE CONFIRM, IMPORT CONFIRM)
+       ========================================================================== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(7, 10, 16, 0.75);
+      backdrop-filter: blur(3px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 100;
+    }
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      background-color: var(--bg-panel);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-lg);
+      width: 100%;
+      max-width: 780px;
+      max-height: 92vh;
+      display: flex;
+      flex-direction: column;
+      box-shadow: var(--shadow-lg);
+      overflow: hidden;
+    }
+
+    .modal-sm {
+      max-width: 420px;
+    }
+
+    .modal-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .modal-header h3 {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-bright);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .modal-body {
+      padding: 18px 20px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .modal-footer {
+      padding: 14px 20px;
+      border-top: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      background-color: #191d27;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 12px;
+    }
+
+    .col-12 { grid-column: span 12; }
+    .col-6  { grid-column: span 6; }
+    .col-4  { grid-column: span 4; }
+    .col-3  { grid-column: span 3; }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .form-group label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .form-control {
+      width: 100%;
+      background-color: var(--bg-main);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-sm);
+      padding: 9px 11px;
+      font-size: 13px;
+      color: var(--text-bright);
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+    .form-control:focus {
+      border-color: var(--accent-blue);
+    }
+
+    textarea.form-control {
+      resize: vertical;
+      line-height: 1.5;
+    }
+
+    textarea.code-input {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      background-color: var(--bg-code);
+      min-height: 220px;
+      tab-size: 4;
+    }
+
+    /* ==========================================================================
+       TOAST NOTIFICATIONS
+       ========================================================================== */
+    .toast-container {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      z-index: 200;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .toast {
+      background-color: var(--bg-panel);
+      border: 1px solid var(--border-light);
+      color: var(--text-bright);
+      padding: 11px 16px;
+      border-radius: var(--radius-md);
+      font-size: 13px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      box-shadow: var(--shadow-lg);
+      animation: slideIn 0.2s ease forwards;
+      pointer-events: auto;
+    }
+    .toast.success { border-left: 3px solid var(--bull-green); }
+    .toast.error   { border-left: 3px solid var(--bear-red); }
+    .toast.info    { border-left: 3px solid var(--accent-blue); }
+
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(12px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ==========================================================================
+       RESPONSIVE (MOBILE & TABLET)
+       ========================================================================== */
+    .mobile-back-btn {
+      display: none;
+    }
+
+    @media (max-width: 860px) {
+      .brand-text p {
+        display: none;
+      }
+
+      .sidebar {
+        width: 100%;
+        border-right: none;
+      }
+
+      .main-panel {
+        display: none;
+      }
+
+      .workspace.mobile-detail-open .sidebar {
+        display: none;
+      }
+
+      .workspace.mobile-detail-open .main-panel {
+        display: flex;
+      }
+
+      .mobile-back-btn {
+        display: inline-flex;
+        margin-bottom: 10px;
+      }
+
+      .detail-header {
+        padding: 14px 16px;
+      }
+
+      .detail-body {
+        padding: 14px 16px;
+      }
+
+      .col-6, .col-4, .col-3 {
+        grid-column: span 12;
+      }
+
+      .btn-text-hide-sm {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- TOP HEADER -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="16 18 22 12 16 6"></polyline>
+            <polyline points="8 6 2 12 8 18"></polyline>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>PineVault <span class="brand-badge">Offline Ready</span></h1>
+          <p>Pine Script Indicator &amp; Strategy Manager</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button id="btnExportJson" class="btn btn-secondary" title="Ekspor semua skrip ke file JSON">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#00e676" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" y1="15" x2="12" y2="3"></line>
+          </svg>
+          <span class="btn-text-hide-sm">Export JSON</span>
+        </button>
+
+        <button id="btnImportJson" class="btn btn-secondary" title="Impor skrip dari file backup JSON">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#ffd740" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="17 8 12 3 7 8"></polyline>
+            <line x1="12" y1="3" x2="12" y2="15"></line>
+          </svg>
+          <span class="btn-text-hide-sm">Import JSON</span>
+        </button>
+        <input type="file" id="importFileInput" accept=".json" style="display:none" />
+      </div>
+    </header>
+
+    <!-- MAIN WORKSPACE -->
+    <div id="workspace" class="workspace">
+      <!-- SIDEBAR: LIBRARY -->
+      <aside class="sidebar">
+        <div class="sidebar-controls">
+          <button id="btnNewScript" class="btn btn-primary btn-new-script">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="12" y1="5" x2="12" y2="19"></line>
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+            </svg>
+            Skrip Baru
+          </button>
+
+          <div class="search-box">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input type="text" id="searchInput" placeholder="Cari judul, pair, tag, atau kode..." autocomplete="off" />
+            <button id="btnClearSearch" class="search-clear" title="Bersihkan pencarian" aria-label="Bersihkan pencarian">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <line x1="18" y1="6" x2="6" y2="18"></line>
+                <line x1="6" y1="6" x2="18" y2="18"></line>
+              </svg>
+            </button>
+          </div>
+
+          <div id="categoryPills" class="category-pills"></div>
+        </div>
+
+        <div id="scriptList" class="script-list"></div>
+      </aside>
+
+      <!-- MAIN PANEL: DETAIL & CODE VIEWER -->
+      <main id="mainPanel" class="main-panel"></main>
+    </div>
+  </div>
+
+  <!-- MODAL: ADD / EDIT SCRIPT -->
+  <div id="editorModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="editorModalTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="editorModalTitle">Tambah Skrip Baru</h3>
+        <button id="btnCloseEditor" class="btn-icon" aria-label="Tutup">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <form id="scriptForm" style="display:flex; flex-direction:column; flex:1; overflow:hidden;">
+        <div class="modal-body">
+          <div class="form-grid">
+            <div class="form-group col-6">
+              <label for="fTitle">Nama Indikator / Skrip *</label>
+              <input type="text" id="fTitle" class="form-control" required placeholder="Contoh: MD Harmonic Sniper [PRZ + FVG]" />
+            </div>
+
+            <div class="form-group col-3">
+              <label for="fCategory">Kategori</label>
+              <select id="fCategory" class="form-control">
+                <option value="Harmonic">Harmonic</option>
+                <option value="SMC/Liquidity">SMC/Liquidity</option>
+                <option value="Indicator">Indicator</option>
+                <option value="Strategy">Strategy</option>
+                <option value="Library">Library</option>
+              </select>
+            </div>
+
+            <div class="form-group col-3">
+              <label for="fPineVersion">Pine Version</label>
+              <select id="fPineVersion" class="form-control">
+                <option value="v6">v6</option>
+                <option value="v5">v5</option>
+                <option value="v4">v4</option>
+              </select>
+            </div>
+
+            <div class="form-group col-3">
+              <label for="fVersion">Versi Skrip</label>
+              <input type="text" id="fVersion" class="form-control" value="v1.0" placeholder="v1.0" />
+            </div>
+
+            <div class="form-group col-4">
+              <label for="fPairTf">Pair &amp; Timeframe</label>
+              <input type="text" id="fPairTf" class="form-control" placeholder="XAUUSD · M15 / H1" />
+            </div>
+
+            <div class="form-group col-5" style="grid-column: span 5;">
+              <label for="fTags">Tags (pisahkan dengan koma)</label>
+              <input type="text" id="fTags" class="form-control" placeholder="harmonic, prz, fvg, sniper" />
+            </div>
+
+            <div class="form-group col-12">
+              <label for="fNotes">Catatan / SOP / Hasil Backtest</label>
+              <textarea id="fNotes" class="form-control" rows="3" placeholder="Tulis aturan entry, manajemen risiko, atau catatan revisi..."></textarea>
+            </div>
+
+            <div class="form-group col-12">
+              <label for="fCode">Kode Pine Script (mendukung tombol Tab)</label>
+              <textarea id="fCode" class="form-control code-input" spellcheck="false" placeholder="//@version=6&#10;indicator(&quot;Indikator Saya&quot;, overlay=true)"></textarea>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" id="btnCancelEditor" class="btn btn-secondary">Batal</button>
+          <button type="submit" class="btn btn-primary">Simpan Skrip</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: DELETE CONFIRMATION -->
+  <div id="deleteModal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h3 style="color: var(--bear-red);">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+            <line x1="12" y1="9" x2="12" y2="13"></line>
+            <line x1="12" y1="17" x2="12.01" y2="17"></line>
+          </svg>
+          Hapus Skrip?
+        </h3>
+      </div>
+      <div class="modal-body">
+        <p id="deleteModalMessage" style="font-size: 13.5px; color: var(--text-primary);"></p>
+      </div>
+      <div class="modal-footer">
+        <button id="btnCancelDelete" class="btn btn-secondary">Batal</button>
+        <button id="btnConfirmDelete" class="btn btn-danger">Ya, Hapus</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: IMPORT CONFIRMATION -->
+  <div id="importModal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h3>Impor Backup JSON</h3>
+      </div>
+      <div class="modal-body">
+        <p id="importModalMessage" style="font-size: 13.5px; color: var(--text-primary);"></p>
+        <p style="font-size: 12px; color: var(--text-muted);">
+          Pilih <strong>Gabungkan</strong> untuk menambahkan ke koleksi saat ini, atau <strong>Timpa Semua</strong> untuk mengganti seluruh data lama.
+        </p>
+      </div>
+      <div class="modal-footer">
+        <button id="btnCancelImport" class="btn btn-secondary">Batal</button>
+        <button id="btnImportReplace" class="btn btn-danger">Timpa Semua</button>
+        <button id="btnImportMerge" class="btn btn-primary">Gabungkan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST CONTAINER -->
+  <div id="toastContainer" class="toast-container"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // ========================================================================
+      // CONSTANTS & SAMPLE DATA
+      // ========================================================================
+      const STORAGE_KEY = 'pinevault_scripts_v1';
+      const FILTER_CATEGORIES = ['Semua', 'Favorit', 'Harmonic', 'SMC/Liquidity', 'Indicator', 'Strategy', 'Library'];
+
+      const SAMPLE_SCRIPT = {
+        id: 'md-harmonic-sniper-sample',
+        title: 'MD Harmonic Sniper [PRZ + FVG + Liquidity]',
+        category: 'Harmonic',
+        version: 'v1.0',
+        pineVersion: 'v6',
+        pairTf: 'XAUUSD / BTCUSD · M15-H4',
+        tags: ['harmonic', 'prz', 'fvg', 'mancing-dollar'],
+        isFavorite: true,
+        notes:
+          'SOP Eksekusi (Ala Tim Mancing Dollar):\n' +
+          '1. Mapping pola Harmonic di Higher Timeframe (H1/H4) hingga muncul zona kotak kuning PRZ.\n' +
+          '2. Validasi konfluensi Imbalance / Fair Value Gap (FVG) di sekitar PRZ (tanpa RSI/MACD).\n' +
+          '3. Tunggu harga masuk PRZ, lalu turun ke M5/M15 untuk eksekusi saat muncul Liquidity Sweep + Wick Rejection (MD BUY / MD SELL).\n' +
+          '4. Stop Loss tipis di luar batas invalidasi PRZ, target bertahap TP1 (38.2%), TP2 (61.8%), dan TP3 (100%).',
+        code:
+`//@version=6
+indicator("MD Harmonic Sniper [PRZ + FVG + Liquidity]", shorttitle="MD Sniper", overlay=true, max_boxes_count=200, max_lines_count=200)
+
+// ============================================================================
+// 1. INPUT PARAMETERS
+// ============================================================================
+pivotLen    = input.int(5, "Pivot Left/Right Length", minval=2, maxval=30)
+showFVG     = input.bool(true, "Tampilkan Imbalance / FVG")
+fvgMinAtr   = input.float(0.25, "Min Ukuran FVG (x ATR)", minval=0.0, step=0.05)
+liqLookback = input.int(12, "Lookback Liquidity Sweep", minval=5, maxval=50)
+
+// ============================================================================
+// 2. IMBALANCE / FAIR VALUE GAP (FVG) ENGINE
+// ============================================================================
+atrVal    = ta.atr(14)
+isBullFvg = low > high[2] and (low - high[2]) >= (atrVal * fvgMinAtr)
+isBearFvg = high < low[2] and (low[2] - high) >= (atrVal * fvgMinAtr)
+
+if showFVG and isBullFvg
+    box.new(bar_index - 2, low, bar_index + 15, high[2], border_color=color.new(#00e676, 70), bgcolor=color.new(#00e676, 88))
+
+if showFVG and isBearFvg
+    box.new(bar_index - 2, low[2], bar_index + 15, high, border_color=color.new(#ff5252, 70), bgcolor=color.new(#ff5252, 88))
+
+// ============================================================================
+// 3. HARMONIC SWING PIVOT & LIQUIDITY SWEEP
+// ============================================================================
+ph = ta.pivothigh(high, pivotLen, pivotLen)
+pl = ta.pivotlow(low, pivotLen, pivotLen)
+
+prevLow  = ta.lowest(low, liqLookback)[1]
+prevHigh = ta.highest(high, liqLookback)[1]
+cRange   = high - low
+
+bullSweep = low < prevLow and close > open and cRange > 0 and ((math.min(open, close) - low) / cRange >= 0.40)
+bearSweep = high > prevHigh and close < open and cRange > 0 and ((high - math.max(open, close)) / cRange >= 0.40)
+
+plotshape(bullSweep, title="MD Sniper BUY", style=shape.triangleup, location=location.belowbar, color=#00e676, size=size.small, text="MD BUY", textcolor=#00e676)
+plotshape(bearSweep, title="MD Sniper SELL", style=shape.triangledown, location=location.abovebar, color=#ff5252, size=size.small, text="MD SELL", textcolor=#ff5252)`,
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+      };
+
+      // ========================================================================
+      // APPLICATION STATE
+      // ========================================================================
+      let scripts = [];
+      let activeCategory = 'Semua';
+      let searchQuery = '';
+      let selectedId = null;
+      let editingId = null;
+      let pendingDeleteId = null;
+      let pendingImportData = null;
+      let notesOpen = true;
+
+      // ========================================================================
+      // DOM ELEMENTS
+      // ========================================================================
+      const workspaceEl = document.getElementById('workspace');
+      const categoryPillsEl = document.getElementById('categoryPills');
+      const scriptListEl = document.getElementById('scriptList');
+      const mainPanelEl = document.getElementById('mainPanel');
+      const searchInputEl = document.getElementById('searchInput');
+      const btnClearSearchEl = document.getElementById('btnClearSearch');
+      const btnNewScriptEl = document.getElementById('btnNewScript');
+      const btnExportJsonEl = document.getElementById('btnExportJson');
+      const btnImportJsonEl = document.getElementById('btnImportJson');
+      const importFileInputEl = document.getElementById('importFileInput');
+
+      // Modals
+      const editorModalEl = document.getElementById('editorModal');
+      const editorModalTitleEl = document.getElementById('editorModalTitle');
+      const scriptFormEl = document.getElementById('scriptForm');
+      const deleteModalEl = document.getElementById('deleteModal');
+      const deleteModalMessageEl = document.getElementById('deleteModalMessage');
+      const importModalEl = document.getElementById('importModal');
+      const importModalMessageEl = document.getElementById('importModalMessage');
+      const toastContainerEl = document.getElementById('toastContainer');
+
+      // Form Fields
+      const fTitle = document.getElementById('fTitle');
+      const fCategory = document.getElementById('fCategory');
+      const fPineVersion = document.getElementById('fPineVersion');
+      const fVersion = document.getElementById('fVersion');
+      const fPairTf = document.getElementById('fPairTf');
+      const fTags = document.getElementById('fTags');
+      const fNotes = document.getElementById('fNotes');
+      const fCode = document.getElementById('fCode');
+
+      // ========================================================================
+      // STORAGE HELPERS
+      // ========================================================================
+      function loadScripts() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return [];
+          const parsed = JSON.parse(raw);
+          return Array.isArray(parsed) ? parsed : [];
+        } catch (err) {
+          console.error('Gagal membaca localStorage:', err);
+          return [];
+        }
+      }
+
+      function saveScripts() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(scripts));
+        } catch (err) {
+          console.error('Gagal menyimpan ke localStorage:', err);
+          showToast('Gagal menyimpan ke penyimpanan browser.', 'error');
+        }
+      }
+
+      function generateId() {
+        return 'pv_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+      }
+
+      function escapeHtml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function formatDate(ts) {
+        if (!ts) return '-';
+        try {
+          return new Intl.DateTimeFormat('id-ID', {
+            day: '2-digit',
+            month: 'short',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+          }).format(new Date(ts));
+        } catch {
+          return '-';
+        }
+      }
+
+      // ========================================================================
+      // PINE SCRIPT SYNTAX HIGHLIGHTER
+      // ========================================================================
+      function highlightPineLine(rawLine) {
+        // 1. Escape HTML terlebih dahulu
+        let line = escapeHtml(rawLine);
+
+        // 2. Cek komentar baris penuh atau inline (//) dengan tetap menjaga string
+        let codePart = line;
+        let commentPart = '';
+        let inQuotes = false;
+        let quoteChar = '';
+        for (let i = 0; i < line.length; i++) {
+          const ch = line[i];
+          if ((ch === '&' && line.slice(i, i + 6) === '&quot;') || (ch === '&' && line.slice(i, i + 5) === '&#39;')) {
+            const token = line.slice(i, i + 6) === '&quot;' ? '&quot;' : '&#39;';
+            if (!inQuotes) {
+              inQuotes = true;
+              quoteChar = token;
+            } else if (quoteChar === token) {
+              inQuotes = false;
+            }
+            i += token.length - 1;
+            continue;
+          }
+          if (!inQuotes && ch === '/' && line[i + 1] === '/') {
+            codePart = line.slice(0, i);
+            commentPart = line.slice(i);
+            break;
+          }
+        }
+
+        // 3. Highlight bagian kode (gunakan placeholder untuk string agar tidak tertimpa)
+        const stringPlaceholders = [];
+        codePart = codePart.replace(/(&quot;.*?&quot;|&#39;.*?&#39;)/g, (match) => {
+          const idx = stringPlaceholders.length;
+          stringPlaceholders.push(`<span class="tok-string">${match}</span>`);
+          return `___STR_${idx}___`;
+        });
+
+        // Keywords
+        codePart = codePart.replace(
+          /\b(indicator|strategy|library|if|else|for|while|switch|to|by|in|var|varip|import|export|as|method|type|return|and|or|not)\b/g,
+          '<span class="tok-keyword">$1</span>'
+        );
+
+        // Types
+        codePart = codePart.replace(
+          /\b(float|int|bool|string|color|series|simple|const|line|box|label|table|array|matrix|map)\b/g,
+          '<span class="tok-type">$1</span>'
+        );
+
+        // Built-in namespaces
+        codePart = codePart.replace(
+          /\b(ta|math|array|line|box|label|table|str|input|color|strategy|request|timeframe|barstate|syminfo|plot|plotshape|alertcondition)\b(?=\.|\()/g,
+          '<span class="tok-ns">$1</span>'
+        );
+
+        // Booleans & na
+        codePart = codePart.replace(/\b(true|false|na)\b/g, '<span class="tok-bool">$1</span>');
+
+        // Numbers & Hex colors
+        codePart = codePart.replace(/(#[0-9a-fA-F]{6,8}\b|\b\d+(\.\d+)?\b)/g, '<span class="tok-number">$1</span>');
+
+        // Kembalikan string
+        codePart = codePart.replace(/___STR_(\d+)___/g, (_, idx) => stringPlaceholders[Number(idx)]);
+
+        // 4. Highlight komentar / //@version
+        let styledComment = '';
+        if (commentPart) {
+          if (commentPart.startsWith('//@version')) {
+            styledComment = `<span class="tok-version">${commentPart}</span>`;
+          } else {
+            styledComment = `<span class="tok-comment">${commentPart}</span>`;
+          }
+        }
+
+        return codePart + styledComment || ' ';
+      }
+
+      // ========================================================================
+      // TOAST NOTIFICATIONS
+      // ========================================================================
+      function showToast(message, type = 'success') {
+        const toast = document.createElement('div');
+        toast.className = `toast ${type}`;
+        const iconColor = type === 'error' ? '#ff5252' : type === 'info' ? '#2962ff' : '#00e676';
+        toast.innerHTML = `
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="${iconColor}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            ${
+              type === 'error'
+                ? '<circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line>'
+                : '<polyline points="20 6 9 17 4 12"></polyline>'
+            }
+          </svg>
+          <span>${escapeHtml(message)}</span>
+        `;
+        toastContainerEl.appendChild(toast);
+        setTimeout(() => {
+          toast.style.opacity = '0';
+          toast.style.transform = 'translateY(8px)';
+          toast.style.transition = 'all 0.2s ease';
+          setTimeout(() => toast.remove(), 220);
+        }, 2800);
+      }
+
+      // ========================================================================
+      // CLIPBOARD & DOWNLOAD
+      // ========================================================================
+      async function copyText(text) {
+        if (navigator.clipboard && window.isSecureContext) {
+          try {
+            await navigator.clipboard.writeText(text);
+            return true;
+          } catch {
+            // Fallback
+          }
+        }
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.focus();
+          ta.select();
+          const ok = document.execCommand('copy');
+          document.body.removeChild(ta);
+          return ok;
+        } catch {
+          return false;
+        }
+      }
+
+      function downloadFile(filename, content, mimeType) {
+        const blob = new Blob([content], { type: mimeType });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }
+
+      // ========================================================================
+      // FILTERING & RENDERING
+      // ========================================================================
+      function getFilteredScripts() {
+        const q = searchQuery.trim().toLowerCase();
+        return scripts
+          .filter((s) => {
+            if (activeCategory === 'Favorit' && !s.isFavorite) return false;
+            if (activeCategory !== 'Semua' && activeCategory !== 'Favorit' && s.category !== activeCategory) {
+              return false;
+            }
+            if (q) {
+              const haystack = [
+                s.title,
+                s.category,
+                s.pairTf,
+                s.notes,
+                s.code,
+                Array.isArray(s.tags) ? s.tags.join(' ') : '',
+              ]
+                .join(' ')
+                .toLowerCase();
+              if (!haystack.includes(q)) return false;
+            }
+            return true;
+          })
+          .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+      }
+
+      function renderCategoryPills() {
+        const counts = {
+          Semua: scripts.length,
+          Favorit: scripts.filter((s) => s.isFavorite).length,
+        };
+        FILTER_CATEGORIES.slice(2).forEach((cat) => {
+          counts[cat] = scripts.filter((s) => s.category === cat).length;
+        });
+
+        categoryPillsEl.innerHTML = FILTER_CATEGORIES.map((cat) => {
+          const isActive = activeCategory === cat;
+          return `
+            <button class="pill ${isActive ? 'active' : ''}" data-cat="${escapeHtml(cat)}">
+              ${cat === 'Favorit' ? '★ ' : ''}${escapeHtml(cat)}
+              <span class="pill-count">(${counts[cat] || 0})</span>
+            </button>
+          `;
+        }).join('');
+
+        categoryPillsEl.querySelectorAll('.pill').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            activeCategory = btn.dataset.cat;
+            renderAll();
+          });
+        });
+      }
+
+      function renderScriptList() {
+        const filtered = getFilteredScripts();
+
+        if (scripts.length === 0) {
+          scriptListEl.innerHTML = `
+            <div style="text-align:center; padding: 36px 16px; color: var(--text-muted); font-size: 12.5px;">
+              Belum ada skrip tersimpan.<br/>Klik <strong>+ Skrip Baru</strong> atau muat contoh di panel kanan.
+            </div>
+          `;
+          return;
+        }
+
+        if (filtered.length === 0) {
+          scriptListEl.innerHTML = `
+            <div style="text-align:center; padding: 36px 16px; color: var(--text-muted); font-size: 12.5px;">
+              Tidak ada skrip yang cocok dengan pencarian atau filter.
+            </div>
+          `;
+          return;
+        }
+
+        scriptListEl.innerHTML = filtered
+          .map((s) => {
+            const isActive = s.id === selectedId;
+            return `
+              <div class="script-card ${isActive ? 'active' : ''}" data-id="${escapeHtml(s.id)}">
+                <div class="card-top">
+                  <div class="card-title">${escapeHtml(s.title)}</div>
+                  <button class="star-btn ${s.isFavorite ? 'favorited' : ''}" data-star="${escapeHtml(s.id)}" title="${
+              s.isFavorite ? 'Hapus dari Favorit' : 'Tandai Favorit'
+            }">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="${
+                      s.isFavorite ? 'currentColor' : 'none'
+                    }" stroke="currentColor" stroke-width="2">
+                      <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+                    </svg>
+                  </button>
+                </div>
+                <div class="card-badges">
+                  <span class="badge badge-pine">${escapeHtml(s.pineVersion || 'v6')}</span>
+                  <span class="badge badge-version">${escapeHtml(s.version || 'v1.0')}</span>
+                  <span class="badge badge-category">${escapeHtml(s.category || 'Indicator')}</span>
+                </div>
+                <div class="card-meta">
+                  <span class="card-pair">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#00e676" stroke-width="2">
+                      <polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline>
+                      <polyline points="17 6 23 6 23 12"></polyline>
+                    </svg>
+                    ${escapeHtml(s.pairTf || 'Semua Pair / TF')}
+                  </span>
+                </div>
+              </div>
+            `;
+          })
+          .join('');
+
+        scriptListEl.querySelectorAll('.script-card').forEach((card) => {
+          card.addEventListener('click', (e) => {
+            if (e.target.closest('[data-star]')) return;
+            selectedId = card.dataset.id;
+            workspaceEl.classList.add('mobile-detail-open');
+            renderScriptList();
+            renderMainPanel();
+          });
+        });
+
+        scriptListEl.querySelectorAll('[data-star]').forEach((btn) => {
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const id = btn.dataset.star;
+            const target = scripts.find((item) => item.id === id);
+            if (target) {
+              target.isFavorite = !target.isFavorite;
+              target.updatedAt = Date.now();
+              saveScripts();
+              renderAll();
+            }
+          });
+        });
+      }
+
+      function renderMainPanel() {
+        const script = scripts.find((s) => s.id === selectedId);
+
+        if (!script) {
+          mainPanelEl.innerHTML = `
+            <div class="empty-state">
+              <div class="empty-icon">
+                <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="16 18 22 12 16 6"></polyline>
+                  <polyline points="8 6 2 12 8 18"></polyline>
+                </svg>
+              </div>
+              <h2>Selamat Datang di PineVault</h2>
+              <p>
+                Simpan, kelompokkan, dan salin skrip indikator Pine Script milikmu dengan cepat.
+                Semua data tersimpan otomatis di browser dan siap di-backup kapan saja.
+              </p>
+              <div class="empty-actions">
+                <button id="btnEmptyNew" class="btn btn-primary">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                    <line x1="12" y1="5" x2="12" y2="19"></line>
+                    <line x1="5" y1="12" x2="19" y2="12"></line>
+                  </svg>
+                  Tambah Skrip Pertama
+                </button>
+                <button id="btnLoadSample" class="btn btn-gold">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+                  </svg>
+                  Muat Contoh Skrip (Mancing Dollar)
+                </button>
+              </div>
+            </div>
+          `;
+
+          document.getElementById('btnEmptyNew')?.addEventListener('click', () => openEditorModal(null));
+          document.getElementById('btnLoadSample')?.addEventListener('click', loadSampleScript);
+          return;
+        }
+
+        const lines = (script.code || '').split('\n');
+        const codeRowsHtml = lines
+          .map(
+            (line, i) => `
+              <tr>
+                <td class="line-num">${i + 1}</td>
+                <td class="line-code">${highlightPineLine(line)}</td>
+              </tr>
+            `
+          )
+          .join('');
+
+        const tagsHtml =
+          Array.isArray(script.tags) && script.tags.length > 0
+            ? `<div class="detail-tags">${script.tags
+                .map((t) => `<span class="tag-chip">#${escapeHtml(t)}</span>`)
+                .join('')}</div>`
+            : '';
+
+        const notesHtml = script.notes
+          ? `
+            <div id="notesCard" class="notes-card ${notesOpen ? 'open' : ''}">
+              <button id="btnToggleNotes" class="notes-header" type="button">
+                <span>Catatan &amp; SOP Trading</span>
+                <svg class="chevron" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <polyline points="6 9 12 15 18 9"></polyline>
+                </svg>
+              </button>
+              <div class="notes-content">${escapeHtml(script.notes)}</div>
+            </div>
+          `
+          : '';
+
+        mainPanelEl.innerHTML = `
+          <div class="detail-header">
+            <button id="btnMobileBack" class="btn btn-secondary mobile-back-btn">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <line x1="19" y1="12" x2="5" y2="12"></line>
+                <polyline points="12 19 5 12 12 5"></polyline>
+              </svg>
+              Kembali ke Daftar
+            </button>
+
+            <div class="detail-header-top">
+              <div class="detail-title-group">
+                <div class="detail-title-row">
+                  <h2 class="detail-title">${escapeHtml(script.title)}</h2>
+                  <span class="badge badge-pine">${escapeHtml(script.pineVersion || 'v6')}</span>
+                  <span class="badge badge-version">${escapeHtml(script.version || 'v1.0')}</span>
+                  <span class="badge badge-category">${escapeHtml(script.category || 'Indicator')}</span>
+                </div>
+                <div class="detail-meta-row">
+                  <span class="meta-item">Pair/TF: <strong style="color:var(--bull-green)">${escapeHtml(
+                    script.pairTf || '-'
+                  )}</strong></span>
+                  <span class="meta-item">Diperbarui: <strong>${formatDate(script.updatedAt)}</strong></span>
+                </div>
+                ${tagsHtml}
+              </div>
+
+              <div class="detail-actions">
+                <button id="btnCopyCode" class="btn btn-primary">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                  </svg>
+                  Salin Kode
+                </button>
+                <button id="btnDownloadPine" class="btn btn-secondary">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#ffd740" stroke-width="2">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                    <polyline points="7 10 12 15 17 10"></polyline>
+                    <line x1="12" y1="15" x2="12" y2="3"></line>
+                  </svg>
+                  Download .pine
+                </button>
+                <button id="btnEditScript" class="btn btn-secondary">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#60a5fa" stroke-width="2">
+                    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+                    <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+                  </svg>
+                  Edit
+                </button>
+                <button id="btnDeleteScript" class="btn btn-danger" title="Hapus Skrip">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polyline points="3 6 5 6 21 6"></polyline>
+                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                  </svg>
+                  Hapus
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="detail-body">
+            ${notesHtml}
+            <div class="code-container">
+              <div class="code-toolbar">
+                <div class="code-info">
+                  <span>Pine Script ${escapeHtml(script.pineVersion || 'v6')}</span>
+                  <span>•</span>
+                  <span>${lines.length} baris</span>
+                </div>
+                <span style="font-size:11px;">Siap tempel ke TradingView Pine Editor</span>
+              </div>
+              <div class="code-scroll">
+                <table class="code-table">
+                  <tbody>${codeRowsHtml}</tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        `;
+
+        // Bind detail actions
+        document.getElementById('btnMobileBack')?.addEventListener('click', () => {
+          workspaceEl.classList.remove('mobile-detail-open');
+        });
+
+        document.getElementById('btnToggleNotes')?.addEventListener('click', () => {
+          notesOpen = !notesOpen;
+          document.getElementById('notesCard')?.classList.toggle('open', notesOpen);
+        });
+
+        document.getElementById('btnCopyCode')?.addEventListener('click', async () => {
+          const ok = await copyText(script.code || '');
+          if (ok) {
+            showToast(`Kode "${script.title}" berhasil disalin!`, 'success');
+          } else {
+            showToast('Gagal menyalin kode ke clipboard.', 'error');
+          }
+        });
+
+        document.getElementById('btnDownloadPine')?.addEventListener('click', () => {
+          const safeName = (script.title || 'indicator')
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '_')
+            .replace(/^_|_$/g, '');
+          downloadFile(`${safeName || 'script'}.pine`, script.code || '', 'text/plain;charset=utf-8');
+          showToast(`File ${safeName}.pine berhasil diunduh!`, 'info');
+        });
+
+        document.getElementById('btnEditScript')?.addEventListener('click', () => openEditorModal(script));
+        document.getElementById('btnDeleteScript')?.addEventListener('click', () => openDeleteModal(script));
+      }
+
+      function renderAll() {
+        renderCategoryPills();
+        renderScriptList();
+        renderMainPanel();
+      }
+
+      // ========================================================================
+      // ACTIONS: SAMPLE, ADD/EDIT, DELETE, EXPORT/IMPORT
+      // ========================================================================
+      function loadSampleScript() {
+        const sampleCopy = {
+          ...SAMPLE_SCRIPT,
+          id: generateId(),
+          createdAt: Date.now(),
+          updatedAt: Date.now(),
+        };
+        scripts.unshift(sampleCopy);
+        selectedId = sampleCopy.id;
+        saveScripts();
+        workspaceEl.classList.add('mobile-detail-open');
+        renderAll();
+        showToast('Contoh skrip Mancing Dollar berhasil dimuat!', 'success');
+      }
+
+      function openEditorModal(script) {
+        if (script) {
+          editingId = script.id;
+          editorModalTitleEl.textContent = 'Edit Skrip Indikator';
+          fTitle.value = script.title || '';
+          fCategory.value = script.category || 'Indicator';
+          fPineVersion.value = script.pineVersion || 'v6';
+          fVersion.value = script.version || 'v1.0';
+          fPairTf.value = script.pairTf || '';
+          fTags.value = Array.isArray(script.tags) ? script.tags.join(', ') : '';
+          fNotes.value = script.notes || '';
+          fCode.value = script.code || '';
+        } else {
+          editingId = null;
+          editorModalTitleEl.textContent = 'Tambah Skrip Baru';
+          fTitle.value = '';
+          fCategory.value =
+            FILTER_CATEGORIES.slice(2).includes(activeCategory) ? activeCategory : 'Harmonic';
+          fPineVersion.value = 'v6';
+          fVersion.value = 'v1.0';
+          fPairTf.value = '';
+          fTags.value = '';
+          fNotes.value = '';
+          fCode.value = '//@version=6\nindicator("Indikator Baru", overlay=true)\n\nplot(close, color=color.new(#2962ff, 0))';
+        }
+        editorModalEl.classList.add('open');
+        setTimeout(() => fTitle.focus(), 50);
+      }
+
+      function closeEditorModal() {
+        editorModalEl.classList.remove('open');
+        editingId = null;
+      }
+
+      function openDeleteModal(script) {
+        pendingDeleteId = script.id;
+        deleteModalMessageEl.innerHTML = `Apakah kamu yakin ingin menghapus <strong>"${escapeHtml(
+          script.title
+        )}"</strong>? Tindakan ini tidak dapat dibatalkan.`;
+        deleteModalEl.classList.add('open');
+      }
+
+      function closeDeleteModal() {
+        deleteModalEl.classList.remove('open');
+        pendingDeleteId = null;
+      }
+
+      // ========================================================================
+      // EVENT LISTENERS
+      // ========================================================================
+      btnNewScriptEl.addEventListener('click', () => openEditorModal(null));
+      document.getElementById('btnCloseEditor').addEventListener('click', closeEditorModal);
+      document.getElementById('btnCancelEditor').addEventListener('click', closeEditorModal);
+
+      // Tab key support inside Pine Script textarea
+      fCode.addEventListener('keydown', (e) => {
+        if (e.key === 'Tab') {
+          e.preventDefault();
+          const start = fCode.selectionStart;
+          const end = fCode.selectionEnd;
+          fCode.value = fCode.value.substring(0, start) + '    ' + fCode.value.substring(end);
+          fCode.selectionStart = fCode.selectionEnd = start + 4;
+        }
+      });
+
+      // Save Form
+      scriptFormEl.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const title = fTitle.value.trim();
+        if (!title) {
+          showToast('Nama indikator tidak boleh kosong.', 'error');
+          return;
+        }
+
+        const tags = fTags.value
+          .split(',')
+          .map((t) => t.trim().toLowerCase())
+          .filter(Boolean);
+
+        const now = Date.now();
+        if (editingId) {
+          const idx = scripts.findIndex((s) => s.id === editingId);
+          if (idx !== -1) {
+            scripts[idx] = {
+              ...scripts[idx],
+              title,
+              category: fCategory.value,
+              pineVersion: fPineVersion.value,
+              version: fVersion.value.trim() || 'v1.0',
+              pairTf: fPairTf.value.trim(),
+              tags,
+              notes: fNotes.value,
+              code: fCode.value,
+              updatedAt: now,
+            };
+            selectedId = editingId;
+            showToast('Perubahan skrip berhasil disimpan!', 'success');
+          }
+        } else {
+          const newScript = {
+            id: generateId(),
+            title,
+            category: fCategory.value,
+            pineVersion: fPineVersion.value,
+            version: fVersion.value.trim() || 'v1.0',
+            pairTf: fPairTf.value.trim(),
+            tags,
+            notes: fNotes.value,
+            code: fCode.value,
+            isFavorite: activeCategory === 'Favorit',
+            createdAt: now,
+            updatedAt: now,
+          };
+          scripts.unshift(newScript);
+          selectedId = newScript.id;
+          workspaceEl.classList.add('mobile-detail-open');
+          showToast('Skrip baru berhasil ditambahkan!', 'success');
+        }
+
+        saveScripts();
+        closeEditorModal();
+        renderAll();
+      });
+
+      // Delete Confirm
+      document.getElementById('btnCancelDelete').addEventListener('click', closeDeleteModal);
+      document.getElementById('btnConfirmDelete').addEventListener('click', () => {
+        if (!pendingDeleteId) return;
+        scripts = scripts.filter((s) => s.id !== pendingDeleteId);
+        if (selectedId === pendingDeleteId) {
+          selectedId = scripts.length > 0 ? scripts[0].id : null;
+          if (!selectedId) workspaceEl.classList.remove('mobile-detail-open');
+        }
+        saveScripts();
+        closeDeleteModal();
+        renderAll();
+        showToast('Skrip berhasil dihapus.', 'info');
+      });
+
+      // Search
+      searchInputEl.addEventListener('input', () => {
+        searchQuery = searchInputEl.value;
+        btnClearSearchEl.classList.toggle('visible', searchQuery.length > 0);
+        renderScriptList();
+      });
+
+      btnClearSearchEl.addEventListener('click', () => {
+        searchQuery = '';
+        searchInputEl.value = '';
+        btnClearSearchEl.classList.remove('visible');
+        renderScriptList();
+      });
+
+      // Export JSON
+      btnExportJsonEl.addEventListener('click', () => {
+        if (scripts.length === 0) {
+          showToast('Belum ada skrip untuk diekspor.', 'error');
+          return;
+        }
+        const dateStr = new Date().toISOString().slice(0, 10);
+        const payload = {
+          app: 'PineVault',
+          exportedAt: new Date().toISOString(),
+          count: scripts.length,
+          scripts,
+        };
+        downloadFile(
+          `pinevault_backup_${dateStr}.json`,
+          JSON.stringify(payload, null, 2),
+          'application/json'
+        );
+        showToast(`${scripts.length} skrip berhasil diekspor ke JSON!`, 'success');
+      });
+
+      // Import JSON
+      btnImportJsonEl.addEventListener('click', () => importFileInputEl.click());
+
+      importFileInputEl.addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          try {
+            const parsed = JSON.parse(ev.target.result);
+            const list = Array.isArray(parsed)
+              ? parsed
+              : Array.isArray(parsed.scripts)
+              ? parsed.scripts
+              : null;
+
+            if (!list || list.length === 0) {
+              showToast('File JSON kosong atau format tidak valid.', 'error');
+              return;
+            }
+            pendingImportData = list;
+            importModalMessageEl.innerHTML = `Ditemukan <strong>${list.length} skrip</strong> di dalam file backup <strong>${escapeHtml(
+              file.name
+            )}</strong>.`;
+            importModalEl.classList.add('open');
+          } catch {
+            showToast('Gagal membaca file JSON. Pastikan file tidak rusak.', 'error');
+          } finally {
+            importFileInputEl.value = '';
+          }
+        };
+        reader.readAsText(file);
+      });
+
+      function executeImport(mode) {
+        if (!pendingImportData) return;
+        const normalized = pendingImportData
+          .filter((item) => item && item.title)
+          .map((item) => ({
+            id: generateId(),
+            title: String(item.title),
+            category: item.category || 'Indicator',
+            version: item.version || 'v1.0',
+            pineVersion: item.pineVersion || 'v6',
+            pairTf: item.pairTf || '',
+            tags: Array.isArray(item.tags) ? item.tags : [],
+            notes: item.notes || '',
+            code: item.code || '',
+            isFavorite: !!item.isFavorite,
+            createdAt: item.createdAt || Date.now(),
+            updatedAt: item.updatedAt || Date.now(),
+          }));
+
+        if (mode === 'replace') {
+          scripts = normalized;
+        } else {
+          scripts = [...normalized, ...scripts];
+        }
+        selectedId = scripts.length > 0 ? scripts[0].id : null;
+        saveScripts();
+        pendingImportData = null;
+        importModalEl.classList.remove('open');
+        renderAll();
+        showToast(`${normalized.length} skrip berhasil diimpor!`, 'success');
+      }
+
+      document.getElementById('btnCancelImport').addEventListener('click', () => {
+        pendingImportData = null;
+        importModalEl.classList.remove('open');
+      });
+      document.getElementById('btnImportMerge').addEventListener('click', () => executeImport('merge'));
+      document.getElementById('btnImportReplace').addEventListener('click', () => executeImport('replace'));
+
+      // Close modals on Escape key
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          closeEditorModal();
+          closeDeleteModal();
+          importModalEl.classList.remove('open');
+        }
+      });
+
+      // ========================================================================
+      // INITIALIZE APP
+      // ========================================================================
+      scripts = loadScripts();
+      if (scripts.length > 0) {
+        selectedId = scripts[0].id;
+      }
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
